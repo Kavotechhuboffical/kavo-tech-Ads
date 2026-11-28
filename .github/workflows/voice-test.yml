@@ -1,1 +1,59 @@
+name: Voice Clone Test
 
+# Copies a voice from a recording in voice/ and reads a script in it, so you can listen and judge.
+# It does not make videos and does not post anything.
+on:
+  workflow_dispatch:
+    inputs:
+      sample:
+        description: "Recording to copy the voice from, for example sample.wav (leave empty to use the first file in voice/)"
+        type: string
+        default: ""
+      settings:
+        description: "Versions to try, as expressiveness:pace pairs separated by commas. Example: 0.5:0.5,0.4:0.3,0.7:0.3"
+        type: string
+        default: "0.5:0.5,0.4:0.3,0.7:0.3"
+      text:
+        description: "Text to read (leave empty to use test_script.txt)"
+        type: string
+        default: ""
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      # Saved between runs: the voice model and the downloaded packages
+      - name: Restore saved voice model
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/pip
+          key: chatterbox-model-v1
+
+      - name: Install Chatterbox
+        run: |
+          python -m pip install --upgrade pip
+          pip install chatterbox-tts soundfile --extra-index-url https://download.pytorch.org/whl/cpu
+
+      - name: Make the voice clone samples
+        env:
+          SAMPLE: ${{ inputs.sample }}
+          SETTINGS: ${{ inputs.settings }}
+          TEXT: ${{ inputs.text }}
+          HF_HUB_DISABLE_TELEMETRY: "1"
+        run: python voice_test.py
+
+      - name: Save the voice clone samples
+        uses: actions/upload-artifact@v6
+        with:
+          name: clone-test
+          path: voice_samples/*.wav
+          retention-days: 7
