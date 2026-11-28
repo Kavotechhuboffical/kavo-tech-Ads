@@ -1,1 +1,14 @@
-
+# Ad script. Lines are spoken. Lines in [brackets] are actions that happen at the start of the next spoken line.
+# Markers: [SHOW: file] [HIDE] [SFX: name] [PAUSE: seconds] [MUSIC: name]
+[SFX: boom]
+Tired of slow, stressful gift card deals?
+[SFX: whoosh]
+[SHOW: graph1.png]
+With KavoPay, you can handle your gift cards, buy airtime and data, and pay your bills in seconds.
+[SFX: ding]
+Fund your wallet once, then do everything from your phone.
+[HIDE]
+[PAUSE: 0.3]
+[SFX: pop]
+No stress. No wahala. Just fast, simple payments.
+Download KavoPay today, and see the difference for yourself.
