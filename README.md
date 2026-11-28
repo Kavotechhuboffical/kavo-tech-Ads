@@ -1,17 +1,30 @@
 # kavopay-ads
 
-KavoPay ad videos in a cloned voice. Blank background, captions, voice, and a KavoPay graph shown at the right moment.
+KavoPay ad videos in a cloned voice. Plain background, captions, voice, your graphs and short videos, and sound effects.
 
-## Step 1: voice test (audio only)
+## Make a video
 
-1. Put a recording of the voice in `voice/` (see `voice/readme.txt`).
-2. Open the Actions tab, pick **Voice Clone Test**, tap **Run workflow**.
-3. When it finishes, download **clone-test** from the bottom of the run and listen.
-   `00_original_recording.wav` is the original, the others are the cloned versions.
+1. Write the ad in `scripts/ad1.txt` (see the examples inside).
+2. Open the Actions tab, pick **Make Ad Video**, tap **Run workflow**.
+3. When it finishes, download **ad-video** from the bottom of the run.
 
-## Folders (more will be added)
+## Script markers
 
-- `voice/` recordings of the voices to clone
-- `test_script.txt` default text for the voice test
-- `voice_test.py` the test script
-- `.github/workflows/voice-test.yml` the test workflow
+Normal lines are spoken. These lines act at the start of the next spoken line:
+
+- `[SHOW: graph1.png]` show a picture or video from `media/`
+- `[HIDE]` remove it
+- `[SFX: whoosh]` play a sound from `sfx/` (or a built-in one)
+- `[PAUSE: 0.5]` wait half a second
+- `[MUSIC: filename]` background music from `music/` (put anywhere)
+
+## Folders
+
+- `scripts/` the ad scripts
+- `media/` graphs, screenshots, short videos
+- `sfx/` sound effects
+- `music/` background music
+- `brand/` logo.png
+- `voice/` recording of the voice to clone
+- `make_voice.py` speaks the script, `render_video.py` builds the video
+- `.github/workflows/make-ad.yml` the video workflow, `voice-test.yml` the voice test
