@@ -1,0 +1,27 @@
+# Version 5 of ad 1 (V4 with a shorter ending: the "Sell gift cards for naira" card is dropped because the hook already says it): bigger money moment (ESTIMATED PAYOUT stacked), a frame on the rate, a gentle zoom while the card is entered, a shorter ending and more sound accents.
+# Words in *stars* are teal. Words in **double stars** are teal and extra big (each on its own).
+[MUSIC: music1]
+[SFX: boom]
+[SHOW: dashboard.png]
+Got a *gift card*?
+[SFX: pop]
+Don't need it?
+[SFX: whoosh]
+Turn it into *naira*.
+[SFX: tick]
+[SHOW: sell-brands.png]
+Pick your brand.
+[SFX: whoosh]
+[SHOW: sell-rates.png]
+Check the *rate*.
+[SFX: tick]
+[SHOW: sell-amount.png]
+Enter card value.
+[SFX: ding]
+See your **estimated payout** in *naira*.
+[SFX: boom]
+[SHOW: end-2.png]
+Airtime, data, bills.
+[SFX: whoosh]
+[SHOW: end-card.png]
+Download Kavopay today.
