@@ -1,0 +1,23 @@
+# Version 2 of ad 1. Lines are spoken. Lines in [brackets] are actions at the start of the next spoken line.
+# Words in *stars* are shown in teal in the captions (the stars are not spoken).
+[SFX: boom]
+[SHOW: dashboard.png]
+Got a *gift card* you don't need? Turn it into *naira*.
+[SFX: tick]
+[SHOW: sell-brands.png]
+Pick your brand.
+[SFX: whoosh]
+[SHOW: sell-rates.png]
+Check the live *rate* first.
+[SFX: tick]
+[SHOW: sell-amount.png]
+Enter your card value, and your *estimated payout* in naira shows right away.
+[SFX: whoosh]
+[SHOW: end-1.png]
+Sell gift cards for naira.
+[SFX: pop]
+[SHOW: end-2.png]
+Airtime, data and bills too.
+[SFX: whoosh]
+[SHOW: end-card.png]
+Download Kavopay today.
