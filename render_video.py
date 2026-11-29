@@ -41,7 +41,7 @@ END_LOGO_HOLD, END_LOGO_MOVE = 0.8, 0.5   # seconds big before moving, seconds t
 END_LOGO_SCALE, END_LOGO_RISE = 0.7, 50   # final size (1 = same) and how far it rises, in pixels
 VOICE_VOLUME = 0.85            # voice level before the final loudness pass
 MUSIC_VOLUME = 0.16            # music is levelled first, then set to about 16 dB under the voice: low but clearly heard
-END_TAIL = 0.6                 # seconds after the last word (an end card stays on screen through this)
+END_TAIL = 0.4                 # seconds after the last word (an end card stays on screen through this)
 # --------------------------------------------------
 
 AUDIO_EXTS = (".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac", ".opus")
