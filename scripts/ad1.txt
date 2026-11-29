@@ -1,14 +1,19 @@
 # Ad script. Lines are spoken. Lines in [brackets] are actions that happen at the start of the next spoken line.
 # Markers: [SHOW: file] [HIDE] [SFX: name] [PAUSE: seconds] [MUSIC: name]
 [SFX: boom]
-Tired of slow, stressful gift card deals?
+Got a gift card you want to turn into naira?
 [SFX: whoosh]
-[SHOW: graph1.png]
-With KavoPay, you can handle your gift cards, buy airtime and data, and pay your bills in seconds.
-[SFX: ding]
-Fund your wallet once, then do everything from your phone.
-[HIDE]
-[PAUSE: 0.3]
+[SHOW: dashboard.png]
+Open Kavopay, tap Gift Card, and you are one step away.
 [SFX: pop]
-No stress. No wahala. Just fast, simple payments.
-Download KavoPay today, and see the difference for yourself.
+[SHOW: sell-brands.png]
+Pick your brand. Amazon, Steam, Apple, Google Play, and more.
+[SFX: whoosh]
+[SHOW: sell-rates.png]
+Check the live rates before you sell. No guessing.
+[SFX: ding]
+[SHOW: sell-amount.png]
+Enter your card value, and your estimated payout in naira shows right away.
+[HIDE]
+[SFX: pop]
+Download Kavopay today.
