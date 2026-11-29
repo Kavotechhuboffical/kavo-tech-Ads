@@ -16,12 +16,12 @@ LOGO_WIDTH, LOGO_TOP = 120, 80
 SHOW_TOP_LOGO = False          # the logo is already on the end card, so no logo on top of the other scenes
 CAPTION_FONT = "DejaVu Sans"
 CAPTION_SIZE = 72
-CAPTION_MAX_WORDS, CAPTION_MAX_CHARS = 3, 18
+CAPTION_MAX_WORDS, CAPTION_MAX_CHARS = 4, 18
 CAPTION_LOW_MARGIN = 300       # how far from the bottom captions sit while media is on screen
 SFX_VOLUME = 0.55
 VOICE_VOLUME = 0.85            # voice level before the final loudness pass
 MUSIC_VOLUME = 0.22            # music is levelled first, then set to about 13 dB under the voice: low but clearly heard
-END_TAIL = 1.8                 # seconds after the last word (an end card stays on screen through this)
+END_TAIL = 1.2                 # seconds after the last word (an end card stays on screen through this)
 # --------------------------------------------------
 
 AUDIO_EXTS = (".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac", ".opus")
