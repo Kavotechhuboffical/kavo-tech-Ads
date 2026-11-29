@@ -18,6 +18,12 @@ Normal lines are spoken. These lines act at the start of the next spoken line:
 - `[PAUSE: 0.5]` wait half a second
 - `[MUSIC: filename]` background music from `music/` (put anywhere)
 
+Extras:
+
+- Put *stars* around words in a spoken line to show them in teal in the captions. The stars are not spoken.
+- A media file whose name starts with `end` (for example `end-1.png`) fills the whole screen. Captions are hidden on it.
+- Built-in sounds: whoosh, boom, ding, pop, riser, tick. Your own files in `sfx/` with the same name replace them.
+
 ## Folders
 
 - `scripts/` the ad scripts

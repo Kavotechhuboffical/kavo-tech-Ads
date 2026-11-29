@@ -32,6 +32,7 @@ BUILTIN_SFX = {
     "boom": "aevalsrc='0.9*sin(2*PI*(45*t+130*(1-exp(-9*t))/9))*exp(-2.5*t)':d=1.6:s=48000",
     "ding": "sine=f=1318:d=1.3,afade=t=out:st=0.02:d=1.28",
     "pop": "sine=f=620:d=0.14,afade=t=out:st=0.01:d=0.13",
+    "tick": "sine=f=1900:d=0.05,afade=t=out:st=0.004:d=0.046",
     "riser": "anoisesrc=d=2.5:c=white:a=0.5,highpass=f=400,lowpass=f=5000,afade=t=in:d=2.4,afade=t=out:st=2.4:d=0.1",
 }
 
@@ -82,19 +83,34 @@ def ass_time(t):
     return f"{int(h)}:{int(m):02d}:{s:05.2f}"
 
 
+HIGHLIGHT = r"{\c&H00BFD021&}"   # teal for words wrapped in *stars* in the script
+NORMAL = r"{\c&H00FFFFFF&}"
+
+
 def make_chunks(text):
-    """Split a line into short caption chunks (a few words each)."""
-    words = [w.strip('.,;:"“”') for w in text.split()]
-    words = [w.upper() for w in words if w]
+    """Split a line into short caption chunks. Words wrapped in *stars* are highlighted. Returns lists of (word, highlighted)."""
+    words, hl = [], False
+    for tok in text.split():
+        if tok.startswith("*"):
+            hl = True
+        word = tok.replace("*", "").strip('.,;:"\u201c\u201d').upper()
+        if word:
+            words.append((word, hl))
+        if "*" in tok[1:]:
+            hl = False
     chunks, cur = [], []
-    for w in words:
-        if cur and (len(cur) >= CAPTION_MAX_WORDS or len(" ".join(cur + [w])) > CAPTION_MAX_CHARS):
+    for w, h in words:
+        if cur and (len(cur) >= CAPTION_MAX_WORDS or len(" ".join(x for x, _ in cur) + " " + w) > CAPTION_MAX_CHARS):
             chunks.append(cur)
             cur = []
-        cur.append(w)
+        cur.append((w, h))
     if cur:
         chunks.append(cur)
     return chunks
+
+
+def chunk_text(chunk):
+    return " ".join(f"{HIGHLIGHT}{w}{NORMAL}" if h else w for w, h in chunk)
 
 
 def write_captions(tl, path):
@@ -112,18 +128,18 @@ def write_captions(tl, path):
     )
     rows = []
     for ln in tl["lines"]:
-        chunks = make_chunks(ln["text"])
-        total_chars = sum(len(" ".join(c)) for c in chunks) or 1
+        chunks = make_chunks(ln.get("caption", ln["text"]))
+        total_chars = sum(len(" ".join(w for w, _ in c)) for c in chunks) or 1
         t = ln["start"]
         span = ln["end"] - ln["start"]
         for c in chunks:
-            d = span * len(" ".join(c)) / total_chars
+            d = span * len(" ".join(w for w, _ in c)) / total_chars
             style = "Low" if any(a <= t < b for a, b in shows) else "Mid"
             if any(a <= t < b for a, b in full):
                 t += d
                 continue
             pop = "{\\fscx85\\fscy85\\t(0,120,\\fscx100\\fscy100)}"
-            rows.append(f"Dialogue: 0,{ass_time(t)},{ass_time(t + d)},{style},,0,0,0,,{pop}{' '.join(c)}")
+            rows.append(f"Dialogue: 0,{ass_time(t)},{ass_time(t + d)},{style},,0,0,0,,{pop}{chunk_text(c)}")
             t += d
     with open(path, "w", encoding="utf-8") as f:
         f.write(head + "\n".join(rows) + "\n")

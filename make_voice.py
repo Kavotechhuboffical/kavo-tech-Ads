@@ -15,7 +15,7 @@ import soundfile as sf
 SR = 24000                 # Chatterbox sample rate
 SEED = 1234
 GAP = 0.35                 # seconds of silence between lines
-BUILTIN_SFX = {"whoosh", "boom", "ding", "pop", "riser"}
+BUILTIN_SFX = {"whoosh", "boom", "ding", "pop", "riser", "tick"}
 AUDIO_EXTS = (".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac", ".opus")
 MARK = re.compile(r"^\[\s*(SHOW|HIDE|SFX|PAUSE|MUSIC)\s*(?::\s*(.*?))?\s*\]$", re.I)
 CACHE = os.path.join("build", "cache_lines")
@@ -192,13 +192,13 @@ def main():
 
     for kind, arg in events:
         if kind == "LINE":
-            audio = speak(arg)
+            audio = speak(arg.replace("*", ""))
             start = now()
             apply(pending, start)
             pending = []
             voice.append(audio)
             samples += len(audio)
-            lines.append({"text": arg, "start": round(start, 3), "end": round(now(), 3)})
+            lines.append({"text": arg.replace("*", ""), "caption": arg, "start": round(start, 3), "end": round(now(), 3)})
             add_silence(GAP)
         elif kind == "PAUSE":
             add_silence(arg)
