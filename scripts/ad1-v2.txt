@@ -1,5 +1,6 @@
 # Version 2 of ad 1. Lines are spoken. Lines in [brackets] are actions at the start of the next spoken line.
 # Words in *stars* are shown in teal in the captions (the stars are not spoken).
+[MUSIC: music1]
 [SFX: boom]
 [SHOW: dashboard.png]
 Got a *gift card* you don't need? Turn it into *naira*.
