@@ -10,8 +10,8 @@ import sys
 # ---------- Look and feel: change these ----------
 W, H, FPS = 1080, 1920, 30
 BG_COLOR = "0x0B1220"          # background colour
-BOX_W, BOX_H = 940, 1000       # the media is fitted inside this box
-BOX_CENTER_Y = 820             # vertical centre of the media box
+BOX_W, BOX_H = 1000, 1250      # the media is fitted inside this box (phone screenshots are tall)
+BOX_CENTER_Y = 790             # vertical centre of the media box
 LOGO_WIDTH, LOGO_TOP = 380, 110
 CAPTION_FONT = "DejaVu Sans"
 CAPTION_SIZE = 72
@@ -19,7 +19,7 @@ CAPTION_MAX_WORDS, CAPTION_MAX_CHARS = 3, 18
 CAPTION_LOW_MARGIN = 300       # how far from the bottom captions sit while media is on screen
 SFX_VOLUME = 0.55
 MUSIC_VOLUME = 0.12
-END_TAIL = 1.2                 # seconds of calm after the last word
+END_TAIL = 1.8                 # seconds after the last word (an end card stays on screen through this)
 # --------------------------------------------------
 
 AUDIO_EXTS = (".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac", ".opus")
@@ -34,6 +34,11 @@ BUILTIN_SFX = {
     "pop": "sine=f=620:d=0.14,afade=t=out:st=0.01:d=0.13",
     "riser": "anoisesrc=d=2.5:c=white:a=0.5,highpass=f=400,lowpass=f=5000,afade=t=in:d=2.4,afade=t=out:st=2.4:d=0.1",
 }
+
+
+def is_full(name):
+    """Files whose name starts with end (for example end-card.png) fill the whole screen."""
+    return os.path.basename(name).lower().startswith("end")
 
 
 def run(cmd):
@@ -94,6 +99,7 @@ def make_chunks(text):
 
 def write_captions(tl, path):
     shows = [(s["start"], s["end"]) for s in tl["show"]]
+    full = [(s["start"], 1e9 if s["end"] >= tl["duration"] - 0.01 else s["end"]) for s in tl["show"] if is_full(s["file"])]
     head = (
         "[Script Info]\nScriptType: v4.00+\n"
         f"PlayResX: {W}\nPlayResY: {H}\nWrapStyle: 0\n\n"
@@ -113,6 +119,9 @@ def write_captions(tl, path):
         for c in chunks:
             d = span * len(" ".join(c)) / total_chars
             style = "Low" if any(a <= t < b for a, b in shows) else "Mid"
+            if any(a <= t < b for a, b in full):
+                t += d
+                continue
             pop = "{\\fscx85\\fscy85\\t(0,120,\\fscx100\\fscy100)}"
             rows.append(f"Dialogue: 0,{ass_time(t)},{ass_time(t + d)},{style},,0,0,0,,{pop}{' '.join(c)}")
             t += d
@@ -143,22 +152,30 @@ def main():
         path = find_by_stem("media", s["file"], VIDEO_EXTS + (".png", ".jpg", ".jpeg", ".webp", ".gif"))
         if not path:
             sys.exit(f"RENDER FAILED: media file '{s['file']}' not found in media/")
-        span = round(s["end"] - s["start"], 2)
+        s_end = total if s["end"] >= tl["duration"] - 0.01 else s["end"]
+        span = round(s_end - s["start"], 2)
         if span <= 0.2:
             continue
         if os.path.splitext(path)[1].lower() in VIDEO_EXTS:
             inputs += ["-stream_loop", "-1", "-t", str(span + 0.5), "-i", path]
         else:
             inputs += ["-loop", "1", "-framerate", str(FPS), "-t", str(span + 0.5), "-i", path]
-        vf.append(
-            f"[{idx}:v]scale={BOX_W}:{BOX_H}:force_original_aspect_ratio=decrease,setsar=1,fps={FPS},format=rgba,"
-            f"fade=t=in:st=0:d=0.3:alpha=1,fade=t=out:st={max(0.0, span - 0.3)}:d=0.3:alpha=1,"
-            f"setpts=PTS-STARTPTS+{s['start']}/TB[m{i}]"
-        )
-        vf.append(
-            f"{cur}[m{i}]overlay=x='(W-w)/2':y='{BOX_CENTER_Y}-h/2+40*max(0,1-(t-{s['start']})/0.35)':"
-            f"enable='between(t,{s['start']},{s['end']})'[v{i}]"
-        )
+        if is_full(s["file"]):
+            vf.append(
+                f"[{idx}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},format=rgba,"
+                f"fade=t=in:st=0:d=0.3:alpha=1,setpts=PTS-STARTPTS+{s['start']}/TB[m{i}]"
+            )
+            vf.append(f"{cur}[m{i}]overlay=x=0:y=0:enable='between(t,{s['start']},{s_end})'[v{i}]")
+        else:
+            vf.append(
+                f"[{idx}:v]scale={BOX_W}:{BOX_H}:force_original_aspect_ratio=decrease,setsar=1,fps={FPS},format=rgba,"
+                f"fade=t=in:st=0:d=0.3:alpha=1,fade=t=out:st={max(0.0, span - 0.3)}:d=0.3:alpha=1,"
+                f"setpts=PTS-STARTPTS+{s['start']}/TB[m{i}]"
+            )
+            vf.append(
+                f"{cur}[m{i}]overlay=x='(W-w)/2':y='{BOX_CENTER_Y}-h/2+40*max(0,1-(t-{s['start']})/0.35)':"
+                f"enable='between(t,{s['start']},{s_end})'[v{i}]"
+            )
         cur = f"[v{i}]"
         idx += 1
 
