@@ -19,9 +19,12 @@ CAPTION_SIZE = 72
 CAPTION_MAX_WORDS, CAPTION_MAX_CHARS = 4, 18
 CAPTION_LOW_MARGIN = 300       # how far from the bottom captions sit while media is on screen
 SFX_VOLUME = 0.55
+HERO_SIZE = 110               # words wrapped in **double stars** are shown extra big (the money moment)
+# A teal frame drawn around part of a screen so the viewer knows where to look: file -> (left, top, right, bottom) in the picture's own pixels
+HIGHLIGHTS = {"sell-rates.png": (32, 355, 688, 560)}
 VOICE_VOLUME = 0.85            # voice level before the final loudness pass
-MUSIC_VOLUME = 0.22            # music is levelled first, then set to about 13 dB under the voice: low but clearly heard
-END_TAIL = 1.2                 # seconds after the last word (an end card stays on screen through this)
+MUSIC_VOLUME = 0.16            # music is levelled first, then set to about 16 dB under the voice: low but clearly heard
+END_TAIL = 0.6                 # seconds after the last word (an end card stays on screen through this)
 # --------------------------------------------------
 
 AUDIO_EXTS = (".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac", ".opus")
@@ -78,6 +81,13 @@ def resolve_sfx(name, outdir):
     sys.exit(f"RENDER FAILED: sound effect '{name}' not found. Add it to sfx/ or use one of: {', '.join(BUILTIN_SFX)}")
 
 
+def image_size(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path],
+                       capture_output=True, text=True)
+    w, h = r.stdout.strip().split(",")[:2]
+    return int(w), int(h)
+
+
 def ass_time(t):
     t = max(0.0, t)
     h, rem = divmod(t, 3600)
@@ -90,19 +100,21 @@ NORMAL = r"{\c&H00FFFFFF&}"
 
 
 def make_chunks(text):
-    """Split a line into short caption chunks. Words wrapped in *stars* are highlighted. Returns lists of (word, highlighted)."""
-    words, hl = [], False
+    """Split a line into short caption chunks. *star* words are teal; **double-star** words are teal and big, each on its own. Returns lists of (word, level)."""
+    words, level = [], 0
     for tok in text.split():
-        if tok.startswith("*"):
-            hl = True
+        if tok.startswith("**"):
+            level = 2
+        elif tok.startswith("*"):
+            level = 1
         word = tok.replace("*", "").strip('.,;:"\u201c\u201d').upper()
         if word:
-            words.append((word, hl))
-        if "*" in tok[1:]:
-            hl = False
+            words.append((word, level))
+        if "*" in tok.lstrip("*"):
+            level = 0
     chunks, cur = [], []
     for w, h in words:
-        if cur and (len(cur) >= CAPTION_MAX_WORDS or len(" ".join(x for x, _ in cur) + " " + w) > CAPTION_MAX_CHARS):
+        if cur and (h == 2 or cur[-1][1] == 2 or len(cur) >= CAPTION_MAX_WORDS or len(" ".join(x for x, _ in cur) + " " + w) > CAPTION_MAX_CHARS):
             chunks.append(cur)
             cur = []
         cur.append((w, h))
@@ -112,7 +124,15 @@ def make_chunks(text):
 
 
 def chunk_text(chunk):
-    return " ".join(f"{HIGHLIGHT}{w}{NORMAL}" if h else w for w, h in chunk)
+    out = []
+    for w, h in chunk:
+        if h == 2:
+            out.append(f"{{\\c&H00BFD021&\\fs{HERO_SIZE}}}{w}{{\\c&H00FFFFFF&\\fs{CAPTION_SIZE}}}")
+        elif h:
+            out.append(f"{HIGHLIGHT}{w}{NORMAL}")
+        else:
+            out.append(w)
+    return " ".join(out)
 
 
 def write_captions(tl, path):
@@ -198,6 +218,17 @@ def main():
             )
         cur = f"[v{i}]"
         idx += 1
+        key = os.path.basename(path).lower()
+        if not is_full(s["file"]) and key in HIGHLIGHTS:
+            iw, ih = image_size(path)
+            sc = min(BOX_W / iw, BOX_H / ih)
+            ox, oy = (W - iw * sc) / 2, BOX_CENTER_Y - ih * sc / 2
+            x0, y0, x1, y1 = HIGHLIGHTS[key]
+            vf.append(
+                f"{cur}drawbox=x={ox + x0 * sc:.0f}:y={oy + y0 * sc:.0f}:w={(x1 - x0) * sc:.0f}:h={(y1 - y0) * sc:.0f}:"
+                f"color=0x21D0BF@0.95:t=6:enable='between(t,{s['start'] + 0.6},{max(s['start'] + 0.7, s_end - 0.3)})'[h{i}]"
+            )
+            cur = f"[h{i}]"
 
     # ----- logo (optional): brand/logo.png, or the first image in brand/ -----
     logo = find_by_stem("brand", "logo", (".png", ".jpg", ".jpeg", ".webp"))
