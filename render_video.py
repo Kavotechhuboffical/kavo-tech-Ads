@@ -17,13 +17,28 @@ SHOW_TOP_LOGO = False          # the logo is already on the end card, so no logo
 CAPTION_FONT = "DejaVu Sans"
 CAPTION_SIZE = 72
 CAPTION_MAX_WORDS, CAPTION_MAX_CHARS = 4, 18
-CAPTION_LOW_MARGIN = 300       # how far from the bottom captions sit while media is on screen
+CAPTION_LOW_MARGIN = 220       # how far from the bottom captions sit while media is on screen
 SFX_VOLUME = 0.55
 HERO_SIZE = 96                # words wrapped in **double stars** are shown extra big (the money moment)
 # A teal frame drawn around part of a screen so the viewer knows where to look: file -> (left, top, right, bottom) in the picture's own pixels
 # Slow zoom on a screen while it is held: file -> end size (1.06 = 6% bigger). Subtle on purpose.
 ZOOMS = {"sell-amount.png": 1.06}
-HIGHLIGHTS = {"sell-rates.png": (32, 355, 688, 560)}
+# Thin rounded frame around each app screen so the screenshots look like a real phone screen.
+PHONE_FRAME = True
+BEZEL, CORNER = 14, 56         # frame thickness and corner roundness, in pixels
+BEZEL_COLOR = "0x1B2B42"
+# Show only part of a screen (left, top, right, bottom in the picture's own pixels) so the important part is bigger.
+CROPS = {"sell-brands.png": (16, 255, 704, 1172)}
+# A teal frame around part of a screen: file -> (left, top, right, bottom in the ORIGINAL picture's pixels, seconds before it appears)
+HIGHLIGHTS = {
+    "sell-rates.png": (32, 355, 688, 560, 0.6),    # the top rate
+    "sell-brands.png": (32, 545, 688, 683, 0.4),   # Steam
+}
+# The Kavopay logo + name on the ending: appears big, then shrinks and rises while the end text changes.
+END_LOGO = os.path.join("brand", "end-logo.png")
+END_LOGO_POS = (220, 447)      # where it sits (top-left) on the 1080x1920 end cards
+END_LOGO_HOLD, END_LOGO_MOVE = 0.8, 0.5   # seconds big before moving, seconds the move takes
+END_LOGO_SCALE, END_LOGO_RISE = 0.7, 50   # final size (1 = same) and how far it rises, in pixels
 VOICE_VOLUME = 0.85            # voice level before the final loudness pass
 MUSIC_VOLUME = 0.16            # music is levelled first, then set to about 16 dB under the voice: low but clearly heard
 END_TAIL = 0.6                 # seconds after the last word (an end card stays on screen through this)
@@ -88,6 +103,30 @@ def image_size(path):
                        capture_output=True, text=True)
     w, h = r.stdout.strip().split(",")[:2]
     return int(w), int(h)
+
+
+def make_framed(path, outdir):
+    """Crops (if CROPS says so), scales and puts a thin rounded frame around a screenshot. Returns (file, width, height, scale, crop_left, crop_top)."""
+    key = os.path.basename(path).lower()
+    iw, ih = image_size(path)
+    cx0, cy0, cx1, cy1 = CROPS.get(key, (0, 0, iw, ih))
+    cw, ch = cx1 - cx0, cy1 - cy0
+    sc = min((BOX_W - 2 * BEZEL) / cw, (BOX_H - 2 * BEZEL) / ch)
+    tw, th = int(round(cw * sc / 2)) * 2, int(round(ch * sc / 2)) * 2
+    fw, fh = tw + 2 * BEZEL, th + 2 * BEZEL
+
+    def rounded(rad):
+        return (f"255*clip({rad}+0.5-hypot(max(max({rad}-X,X-(W-1-{rad})),0),max(max({rad}-Y,Y-(H-1-{rad})),0)),0,1)")
+
+    keep = "r='r(X,Y)':g='g(X,Y)':b='b(X,Y)'"
+    fc = (
+        f"color=c={BEZEL_COLOR}:s={fw}x{fh},format=rgba[bg];"
+        f"[0:v]crop={cw}:{ch}:{cx0}:{cy0},scale={tw}:{th}:flags=lanczos,format=rgba,geq={keep}:a='{rounded(CORNER - BEZEL)}'[in];"
+        f"[bg][in]overlay={BEZEL}:{BEZEL},format=rgba,geq={keep}:a='{rounded(CORNER)}'"
+    )
+    out = os.path.join(outdir, "framed_" + os.path.splitext(os.path.basename(path))[0] + ".png")
+    run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-filter_complex", fc, "-frames:v", "1", out])
+    return out, fw, fh, sc, cx0, cy0
 
 
 def zoom_filter(path, start, span):
@@ -208,10 +247,16 @@ def main():
         span = round(s_end - s["start"], 2)
         if span <= 0.2:
             continue
-        if os.path.splitext(path)[1].lower() in VIDEO_EXTS:
-            inputs += ["-stream_loop", "-1", "-t", str(span + 0.5), "-i", path]
+        is_video = os.path.splitext(path)[1].lower() in VIDEO_EXTS
+        framed = None
+        src = path
+        if not is_video and not is_full(s["file"]) and PHONE_FRAME:
+            framed = make_framed(path, outdir)
+            src = framed[0]
+        if is_video:
+            inputs += ["-stream_loop", "-1", "-t", str(span + 0.5), "-i", src]
         else:
-            inputs += ["-loop", "1", "-framerate", str(FPS), "-t", str(span + 0.5), "-i", path]
+            inputs += ["-loop", "1", "-framerate", str(FPS), "-t", str(span + 0.5), "-i", src]
         if is_full(s["file"]):
             full_spans.append((s["start"], s_end))
             vf.append(
@@ -220,8 +265,9 @@ def main():
             )
             vf.append(f"{cur}[m{i}]overlay=x=0:y=0:enable='between(t,{s['start']},{s_end})'[v{i}]")
         else:
+            fit = "" if framed else f"scale={BOX_W}:{BOX_H}:force_original_aspect_ratio=decrease,"
             vf.append(
-                f"[{idx}:v]scale={BOX_W}:{BOX_H}:force_original_aspect_ratio=decrease,setsar=1,fps={FPS},format=rgba,"
+                f"[{idx}:v]{fit}setsar=1,fps={FPS},format=rgba,"
                 f"fade=t=in:st=0:d=0.3:alpha=1,fade=t=out:st={max(0.0, span - 0.3)}:d=0.3:alpha=1,"
                 f"setpts=PTS-STARTPTS+{s['start']}/TB{zoom_filter(path, s['start'], span)}[m{i}]"
             )
@@ -233,20 +279,44 @@ def main():
         idx += 1
         key = os.path.basename(path).lower()
         if not is_full(s["file"]) and key in HIGHLIGHTS:
-            iw, ih = image_size(path)
-            sc = min(BOX_W / iw, BOX_H / ih)
-            ox, oy = (W - iw * sc) / 2, BOX_CENTER_Y - ih * sc / 2
-            x0, y0, x1, y1 = HIGHLIGHTS[key]
+            x0, y0, x1, y1, delay = HIGHLIGHTS[key]
+            if framed:
+                _, fw, fh, sc, cx0, cy0 = framed
+                pad = BEZEL
+            else:
+                iw, ih = image_size(path)
+                sc = min(BOX_W / iw, BOX_H / ih)
+                fw, fh, cx0, cy0, pad = iw * sc, ih * sc, 0, 0, 0
+            ox = (W - fw) / 2 + pad - cx0 * sc
+            oy = BOX_CENTER_Y - fh / 2 + pad - cy0 * sc
             vf.append(
                 f"{cur}drawbox=x={ox + x0 * sc:.0f}:y={oy + y0 * sc:.0f}:w={(x1 - x0) * sc:.0f}:h={(y1 - y0) * sc:.0f}:"
-                f"color=0x21D0BF@0.95:t=6:enable='between(t,{s['start'] + 0.6},{max(s['start'] + 0.7, s_end - 0.3)})'[h{i}]"
+                f"color=0x21D0BF@0.95:t=6:enable='between(t,{s['start'] + delay},{max(s['start'] + delay + 0.1, s_end - 0.3)})'[h{i}]"
             )
             cur = f"[h{i}]"
+
+    # ----- ending logo: big first, then shrinks and rises while the end text changes -----
+    if full_spans and os.path.isfile(END_LOGO):
+        t0 = min(a for a, _ in full_spans)
+        lw, lh = image_size(END_LOGO)
+        inputs += ["-loop", "1", "-framerate", str(FPS), "-t", str(round(total - t0 + 0.5, 2)), "-i", END_LOGO]
+        ts = t0 + END_LOGO_HOLD
+        pr = f"clip((t-{ts})/{END_LOGO_MOVE},0,1)"
+        ease = f"({pr}*{pr}*(3-2*{pr}))"
+        factor = f"(1-(1-{END_LOGO_SCALE})*{ease})"
+        cx, cy = END_LOGO_POS[0] + lw / 2, END_LOGO_POS[1] + lh / 2
+        vf.append(
+            f"[{idx}:v]format=rgba,fade=t=in:st=0:d=0.3:alpha=1,setpts=PTS-STARTPTS+{t0}/TB,"
+            f"scale=w='trunc(iw*{factor}/2)*2':h='trunc(ih*{factor}/2)*2':eval=frame[el]"
+        )
+        vf.append(f"{cur}[el]overlay=x='{cx}-w/2':y='{cy}-{END_LOGO_RISE}*{ease}-h/2':enable='gte(t,{t0})'[ve]")
+        cur = "[ve]"
+        idx += 1
 
     # ----- logo (optional): brand/logo.png, or the first image in brand/ -----
     logo = find_by_stem("brand", "logo", (".png", ".jpg", ".jpeg", ".webp"))
     if not logo:
-        pics = sorted(p for p in glob.glob(os.path.join("brand", "*")) if p.lower().endswith((".png", ".jpg", ".jpeg", ".webp")))
+        pics = sorted(p for p in glob.glob(os.path.join("brand", "*")) if p.lower().endswith((".png", ".jpg", ".jpeg", ".webp")) and not os.path.basename(p).lower().startswith("end-logo"))
         logo = pics[0] if pics else None
     if logo and SHOW_TOP_LOGO:
         inputs += ["-i", logo]
