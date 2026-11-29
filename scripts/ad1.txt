@@ -14,6 +14,6 @@ Check the live rates before you sell. No guessing.
 [SFX: ding]
 [SHOW: sell-amount.png]
 Enter your card value, and your estimated payout in naira shows right away.
-[HIDE]
-[SFX: pop]
+[SFX: whoosh]
+[SHOW: end-card.png]
 Download Kavopay today.
