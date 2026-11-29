@@ -11,8 +11,8 @@ import sys
 W, H, FPS = 1080, 1920, 30
 BG_COLOR = "0x0B1220"          # background colour
 BOX_W, BOX_H = 1000, 1250      # the media is fitted inside this box (phone screenshots are tall)
-BOX_CENTER_Y = 790             # vertical centre of the media box
-LOGO_WIDTH, LOGO_TOP = 380, 110
+BOX_CENTER_Y = 840             # vertical centre of the media box
+LOGO_WIDTH, LOGO_TOP = 120, 80
 CAPTION_FONT = "DejaVu Sans"
 CAPTION_SIZE = 72
 CAPTION_MAX_WORDS, CAPTION_MAX_CHARS = 3, 18
@@ -164,6 +164,7 @@ def main():
 
     # ----- media on screen -----
     cur = "[0:v]"
+    full_spans = []
     for i, s in enumerate(tl["show"]):
         path = find_by_stem("media", s["file"], VIDEO_EXTS + (".png", ".jpg", ".jpeg", ".webp", ".gif"))
         if not path:
@@ -177,6 +178,7 @@ def main():
         else:
             inputs += ["-loop", "1", "-framerate", str(FPS), "-t", str(span + 0.5), "-i", path]
         if is_full(s["file"]):
+            full_spans.append((s["start"], s_end))
             vf.append(
                 f"[{idx}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},format=rgba,"
                 f"fade=t=in:st=0:d=0.3:alpha=1,setpts=PTS-STARTPTS+{s['start']}/TB[m{i}]"
@@ -195,12 +197,17 @@ def main():
         cur = f"[v{i}]"
         idx += 1
 
-    # ----- logo (optional) -----
+    # ----- logo (optional): brand/logo.png, or the first image in brand/ -----
     logo = find_by_stem("brand", "logo", (".png", ".jpg", ".jpeg", ".webp"))
+    if not logo:
+        pics = sorted(p for p in glob.glob(os.path.join("brand", "*")) if p.lower().endswith((".png", ".jpg", ".jpeg", ".webp")))
+        logo = pics[0] if pics else None
     if logo:
         inputs += ["-i", logo]
+        hide = "+".join(f"between(t,{a},{b})" for a, b in full_spans)
+        enable = f":enable='not({hide})'" if hide else ""
         vf.append(f"[{idx}:v]scale={LOGO_WIDTH}:-1,format=rgba[lg]")
-        vf.append(f"{cur}[lg]overlay=x='(W-w)/2':y={LOGO_TOP}[vl]")
+        vf.append(f"{cur}[lg]overlay=x='(W-w)/2':y={LOGO_TOP}{enable}[vl]")
         cur = "[vl]"
         idx += 1
 
@@ -223,7 +230,7 @@ def main():
         idx += 1
         af.append(f"[{voice_idx}:a]{fmt},asplit=2[vo][vside]")
         af.append(
-            f"[{music_idx}:a]{fmt},volume={MUSIC_VOLUME},afade=t=in:d=1.5[mus]"
+            f"[{music_idx}:a]{fmt},volume={MUSIC_VOLUME},afade=t=in:d=1.5,afade=t=out:st={max(0.0, total - 1.8)}:d=1.8[mus]"
         )
         af.append("[mus][vside]sidechaincompress=threshold=0.02:ratio=10:attack=20:release=500[duck]")
         mix += ["[vo]", "[duck]"]
