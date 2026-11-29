@@ -13,12 +13,14 @@ BG_COLOR = "0x0B1220"          # background colour
 BOX_W, BOX_H = 1000, 1250      # the media is fitted inside this box (phone screenshots are tall)
 BOX_CENTER_Y = 840             # vertical centre of the media box
 LOGO_WIDTH, LOGO_TOP = 120, 80
+SHOW_TOP_LOGO = False          # the logo is already on the end card, so no logo on top of the other scenes
 CAPTION_FONT = "DejaVu Sans"
 CAPTION_SIZE = 72
 CAPTION_MAX_WORDS, CAPTION_MAX_CHARS = 3, 18
 CAPTION_LOW_MARGIN = 300       # how far from the bottom captions sit while media is on screen
 SFX_VOLUME = 0.55
-MUSIC_VOLUME = 0.12
+VOICE_VOLUME = 0.85            # voice level before the final loudness pass
+MUSIC_VOLUME = 0.22            # music is levelled first, then set to about 13 dB under the voice: low but clearly heard
 END_TAIL = 1.8                 # seconds after the last word (an end card stays on screen through this)
 # --------------------------------------------------
 
@@ -202,7 +204,7 @@ def main():
     if not logo:
         pics = sorted(p for p in glob.glob(os.path.join("brand", "*")) if p.lower().endswith((".png", ".jpg", ".jpeg", ".webp")))
         logo = pics[0] if pics else None
-    if logo:
+    if logo and SHOW_TOP_LOGO:
         inputs += ["-i", logo]
         hide = "+".join(f"between(t,{a},{b})" for a, b in full_spans)
         enable = f":enable='not({hide})'" if hide else ""
@@ -228,12 +230,13 @@ def main():
         inputs += ["-stream_loop", "-1", "-i", music_path]
         music_idx = idx
         idx += 1
-        af.append(f"[{voice_idx}:a]{fmt},asplit=2[vo][vside]")
+        af.append(f"[{voice_idx}:a]{fmt},loudnorm=I=-16:TP=-1.5:LRA=7,volume={VOICE_VOLUME}[vo]")
+        # music: levelled to a known loudness first, then set steady under the voice (no ducking, so it never pumps)
         af.append(
-            f"[{music_idx}:a]{fmt},volume={MUSIC_VOLUME},afade=t=in:d=1.5,afade=t=out:st={max(0.0, total - 1.8)}:d=1.8[mus]"
+            f"[{music_idx}:a]{fmt},loudnorm=I=-16:TP=-1.5:LRA=7,volume={MUSIC_VOLUME},"
+            f"afade=t=in:d=1.5,afade=t=out:st={max(0.0, total - 1.8)}:d=1.8[mus]"
         )
-        af.append("[mus][vside]sidechaincompress=threshold=0.02:ratio=10:attack=20:release=500[duck]")
-        mix += ["[vo]", "[duck]"]
+        mix += ["[vo]", "[mus]"]
     else:
         af.append(f"[{voice_idx}:a]{fmt}[vo]")
         mix += ["[vo]"]
