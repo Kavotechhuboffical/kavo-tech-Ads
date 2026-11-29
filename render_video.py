@@ -19,8 +19,10 @@ CAPTION_SIZE = 72
 CAPTION_MAX_WORDS, CAPTION_MAX_CHARS = 4, 18
 CAPTION_LOW_MARGIN = 300       # how far from the bottom captions sit while media is on screen
 SFX_VOLUME = 0.55
-HERO_SIZE = 110               # words wrapped in **double stars** are shown extra big (the money moment)
+HERO_SIZE = 96                # words wrapped in **double stars** are shown extra big (the money moment)
 # A teal frame drawn around part of a screen so the viewer knows where to look: file -> (left, top, right, bottom) in the picture's own pixels
+# Slow zoom on a screen while it is held: file -> end size (1.06 = 6% bigger). Subtle on purpose.
+ZOOMS = {"sell-amount.png": 1.06}
 HIGHLIGHTS = {"sell-rates.png": (32, 355, 688, 560)}
 VOICE_VOLUME = 0.85            # voice level before the final loudness pass
 MUSIC_VOLUME = 0.16            # music is levelled first, then set to about 16 dB under the voice: low but clearly heard
@@ -88,6 +90,15 @@ def image_size(path):
     return int(w), int(h)
 
 
+def zoom_filter(path, start, span):
+    """Slow, gentle zoom while a screen is held (see ZOOMS). Empty text when the screen has none."""
+    z = ZOOMS.get(os.path.basename(path).lower())
+    if not z:
+        return ""
+    f = f"(1+{z - 1}*clip((t-{start}-0.4)/{max(0.5, span - 0.4)},0,1))"
+    return f",scale=w='trunc(iw*{f}/2)*2':h='trunc(ih*{f}/2)*2':eval=frame"
+
+
 def ass_time(t):
     t = max(0.0, t)
     h, rem = divmod(t, 3600)
@@ -100,7 +111,7 @@ NORMAL = r"{\c&H00FFFFFF&}"
 
 
 def make_chunks(text):
-    """Split a line into short caption chunks. *star* words are teal; **double-star** words are teal and big, each on its own. Returns lists of (word, level)."""
+    """Split a line into short caption chunks. *star* words are teal; **double-star** words are teal and big, stacked on top of each other as one phrase. Returns lists of (word, level)."""
     words, level = [], 0
     for tok in text.split():
         if tok.startswith("**"):
@@ -114,7 +125,7 @@ def make_chunks(text):
             level = 0
     chunks, cur = [], []
     for w, h in words:
-        if cur and (h == 2 or cur[-1][1] == 2 or len(cur) >= CAPTION_MAX_WORDS or len(" ".join(x for x, _ in cur) + " " + w) > CAPTION_MAX_CHARS):
+        if cur and ((h == 2) != (cur[-1][1] == 2) or len(cur) >= CAPTION_MAX_WORDS or len(" ".join(x for x, _ in cur) + " " + w) > CAPTION_MAX_CHARS):
             chunks.append(cur)
             cur = []
         cur.append((w, h))
@@ -124,6 +135,8 @@ def make_chunks(text):
 
 
 def chunk_text(chunk):
+    if all(h == 2 for _, h in chunk):
+        return "\\N".join(f"{{\\c&H00BFD021&\\fs{HERO_SIZE}}}{w}" for w, _ in chunk) + f"{{\\c&H00FFFFFF&\\fs{CAPTION_SIZE}}}"
     out = []
     for w, h in chunk:
         if h == 2:
@@ -210,7 +223,7 @@ def main():
             vf.append(
                 f"[{idx}:v]scale={BOX_W}:{BOX_H}:force_original_aspect_ratio=decrease,setsar=1,fps={FPS},format=rgba,"
                 f"fade=t=in:st=0:d=0.3:alpha=1,fade=t=out:st={max(0.0, span - 0.3)}:d=0.3:alpha=1,"
-                f"setpts=PTS-STARTPTS+{s['start']}/TB[m{i}]"
+                f"setpts=PTS-STARTPTS+{s['start']}/TB{zoom_filter(path, s['start'], span)}[m{i}]"
             )
             vf.append(
                 f"{cur}[m{i}]overlay=x='(W-w)/2':y='{BOX_CENTER_Y}-h/2+40*max(0,1-(t-{s['start']})/0.35)':"
