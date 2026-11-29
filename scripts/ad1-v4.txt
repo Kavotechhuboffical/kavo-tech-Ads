@@ -1,0 +1,30 @@
+# Version 4 of ad 1: V3 plus a bigger money moment, a frame on the rate, a shorter ending and more sound accents.
+# Words in *stars* are teal. Words in **double stars** are teal and extra big (each on its own).
+[MUSIC: music1]
+[SFX: boom]
+[SHOW: dashboard.png]
+Got a *gift card*?
+[SFX: pop]
+Don't need it?
+[SFX: whoosh]
+Turn it into *naira*.
+[SFX: tick]
+[SHOW: sell-brands.png]
+Pick your brand.
+[SFX: whoosh]
+[SHOW: sell-rates.png]
+Check the *rate*.
+[SFX: tick]
+[SHOW: sell-amount.png]
+Enter your card value.
+[SFX: ding]
+See your **estimated payout** in *naira*.
+[SFX: boom]
+[SHOW: end-1.png]
+Sell gift cards for naira.
+[SFX: pop]
+[SHOW: end-2.png]
+Airtime, data, bills.
+[SFX: whoosh]
+[SHOW: end-card.png]
+Download Kavopay today.
