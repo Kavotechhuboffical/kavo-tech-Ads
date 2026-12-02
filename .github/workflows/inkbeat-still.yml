@@ -1,0 +1,115 @@
+name: Inkbeat test still
+
+# Put this file at: .github/workflows/inkbeat-still.yml
+# Also upload inkbeat-shorts.zip (as it is, no need to unzip) to the repo root.
+# Then: Actions tab -> "Inkbeat test still" -> Run workflow.
+# It renders ONE picture of the inkbeat demo scene with CPU (software) WebGL and tells you
+# how many seconds it took. The picture and the log are saved as an artifact called inkbeat-still.
+
+on:
+  workflow_dispatch:
+    inputs:
+      composition:
+        description: "Which demo picture to render"
+        required: true
+        default: "Demo"
+        type: choice
+        options:
+          - Demo
+          - DemoHero
+          - DemoWide
+          - DemoCast
+      scale:
+        description: "Size: 0.5 = 540x960 (fast), 1 = 1080x1920"
+        required: true
+        default: "0.5"
+      gl:
+        description: "WebGL mode. Try swangle first; if it fails, try swiftshader, then angle-egl"
+        required: true
+        default: "swangle"
+        type: choice
+        options:
+          - swangle
+          - swiftshader
+          - angle-egl
+          - angle
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Unpack inkbeat-shorts.zip and find the starter folder
+        shell: bash
+        run: |
+          # Easiest on a phone: upload inkbeat-shorts.zip to the repo root; it is unpacked here.
+          if [ -f inkbeat-shorts.zip ]; then
+            mkdir -p inkbeat
+            unzip -q -o inkbeat-shorts.zip -d inkbeat
+          fi
+          for d in templates inkbeat-shorts/templates inkbeat/templates inkbeat/inkbeat-shorts/templates; do
+            if [ -f "$d/package.json" ]; then
+              echo "DIR=$d" >> "$GITHUB_ENV"
+              echo "Using $d"
+              exit 0
+            fi
+          done
+          echo "Could not find the inkbeat starter. Upload inkbeat-shorts.zip to the repo root (or the unzipped templates/ folder)."
+          exit 1
+
+      - name: Install Chrome system libraries
+        shell: bash
+        run: |
+          sudo apt-get update
+          LIBS="libnss3 libdbus-1-3 libatk1.0-0 libxrandr2 libxkbcommon-dev libxfixes3 libxcomposite1 libxdamage1 libatk-bridge2.0-0 libpango-1.0-0 libcairo2 libcups2 libgbm1 libxshmfence1"
+          sudo apt-get install -y $LIBS libasound2t64 || sudo apt-get install -y $LIBS libasound2
+          # Ubuntu 24.04 restricts Chrome's sandbox; this lifts it for the test run
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: Install npm packages
+        shell: bash
+        run: |
+          cd "$DIR"
+          npm ci --no-audit --no-fund
+
+      - name: Render the still
+        shell: bash
+        env:
+          COMP: ${{ inputs.composition }}
+          SCALE: ${{ inputs.scale }}
+          GL: ${{ inputs.gl }}
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          LOG="$GITHUB_WORKSPACE/artifacts/render.log"
+          cd "$DIR"
+          START=$(date +%s)
+          npx remotion still src/index.ts "$COMP" "$GITHUB_WORKSPACE/artifacts/${COMP}.jpg" --scale="$SCALE" --gl="$GL" --timeout=900000 2>&1 | tee "$LOG"
+          END=$(date +%s)
+          echo "RENDER TIME: $((END - START)) seconds (includes the one-time Chrome download and bundling)" | tee -a "$LOG"
+
+      - name: Show the log in the run summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### Render log (last 60 lines)"
+            echo '```'
+            tail -n 60 artifacts/render.log 2>/dev/null || echo "no log was produced"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the picture and log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: inkbeat-still
+          path: artifacts/
+          if-no-files-found: warn
